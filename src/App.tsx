@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Analytics } from '@vercel/analytics/react';
 import { Menu, Plus } from 'lucide-react';
 import { ChatView } from './components/ChatView';
 import { ComparisonView } from './components/ComparisonView';
@@ -87,9 +88,12 @@ function BlastShell() {
 export default function App() {
   return (
     <ErrorBoundary>
-      <WorkspaceProvider>
-        <BlastShell />
-      </WorkspaceProvider>
+      <>
+        <WorkspaceProvider>
+          <BlastShell />
+        </WorkspaceProvider>
+        <Analytics />
+      </>
     </ErrorBoundary>
   );
 }
