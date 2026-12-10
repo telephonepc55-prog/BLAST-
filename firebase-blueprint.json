@@ -1,0 +1,179 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile and language preference for BLAST Personal Workspace.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name",
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "User email address (private PII)",
+          "maxLength": 200
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "enum": ["en", "fr", "ar", "ary"],
+          "description": "Preferred UI and AI response language",
+          "maxLength": 10
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of profile creation"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update"
+        }
+      },
+      "required": ["uid", "displayName", "email", "preferredLanguage", "createdAt", "updatedAt"]
+    },
+    "DecisionRecord": {
+      "title": "DecisionRecord",
+      "description": "Saved AI conversation, product comparison, shopping evaluation, daily plan, or document analysis in the user's personal workspace.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Document ID matching Firestore path variable",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["chat", "comparison", "shopping", "daily", "document"],
+          "description": "Decision module type",
+          "maxLength": 20
+        },
+        "title": {
+          "type": "string",
+          "description": "Concise human-readable title",
+          "maxLength": 200
+        },
+        "summary": {
+          "type": "string",
+          "description": "Short decision summary",
+          "maxLength": 2000
+        },
+        "language": {
+          "type": "string",
+          "enum": ["en", "fr", "ar", "ary"],
+          "description": "Language of this decision",
+          "maxLength": 10
+        },
+        "isFavorite": {
+          "type": "boolean",
+          "description": "Whether the decision is starred as a favorite"
+        },
+        "data": {
+          "type": "object",
+          "description": "Structured native map containing mode-specific details, verified claims, estimates, citations, and chat turns"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp"
+        }
+      },
+      "required": ["id", "ownerId", "kind", "title", "summary", "language", "isFavorite", "data", "createdAt", "updatedAt"]
+    },
+    "WorkspaceTask": {
+      "title": "WorkspaceTask",
+      "description": "Actionable everyday task created or organized in the Daily Life Assistant.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Task ID matching Firestore path variable",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Task title",
+          "maxLength": 200
+        },
+        "notes": {
+          "type": "string",
+          "description": "Practical notes or next steps",
+          "maxLength": 1000
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["low", "medium", "high"],
+          "description": "Task priority level",
+          "maxLength": 10
+        },
+        "category": {
+          "type": "string",
+          "description": "Task category",
+          "maxLength": 60
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "Completion flag"
+        },
+        "dueDate": {
+          "type": "string",
+          "description": "Optional target date or timeframe",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp"
+        }
+      },
+      "required": ["id", "ownerId", "title", "notes", "priority", "category", "completed", "dueDate", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and workspace language preferences, isolated strictly to the owning user."
+    },
+    "/users/{userId}/decisions/{decisionId}": {
+      "schema": { "$ref": "#/entities/DecisionRecord" },
+      "description": "User's saved conversations, comparisons, shopping evaluations, daily life plans, and document analyses."
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/WorkspaceTask" },
+      "description": "User's personal daily tasks and action items managed in the Daily Life Assistant."
+    }
+  }
+}

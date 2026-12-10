@@ -1,0 +1,6 @@
+{
+  "name": "BLAST",
+  "description": "BLAST is an intelligent multilingual AI decision assistant for smart comparisons, shopping advice, document understanding, and everyday planning with transparent source citations.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

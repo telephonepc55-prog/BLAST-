@@ -1,0 +1,148 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isOwner(userId) && (
+        request.auth.token.email_verified == true
+        || (
+          request.auth.token.firebase.sign_in_provider == 'phone'
+          && request.auth.token.phone_number is string
+          && request.auth.token.phone_number.size() >= 6
+        )
+      );
+    }
+
+    function isValidLanguage(lang) {
+      return lang is string && lang.size() <= 10 && lang in ['en', 'fr', 'ar', 'ary'];
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'preferredLanguage', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'preferredLanguage', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid == userId
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && isValidLanguage(data.preferredLanguage)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDecision(data, userId, decisionId) {
+      return data.keys().hasAll(['id', 'ownerId', 'kind', 'title', 'summary', 'language', 'isFavorite', 'data', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'kind', 'title', 'summary', 'language', 'isFavorite', 'data', 'createdAt', 'updatedAt'])
+        && isValidId(data.id) && data.id == decisionId
+        && isValidId(data.ownerId) && data.ownerId == userId
+        && data.kind is string && data.kind.size() <= 20 && data.kind in ['chat', 'comparison', 'shopping', 'daily', 'document']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.summary is string && data.summary.size() <= 2000
+        && isValidLanguage(data.language)
+        && data.isFavorite is bool
+        && data.data is map && data.data.keys().size() <= 20
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTask(data, userId, taskId) {
+      return data.keys().hasAll(['id', 'ownerId', 'title', 'notes', 'priority', 'category', 'completed', 'dueDate', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'title', 'notes', 'priority', 'category', 'completed', 'dueDate', 'createdAt', 'updatedAt'])
+        && isValidId(data.id) && data.id == taskId
+        && isValidId(data.ownerId) && data.ownerId == userId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.notes is string && data.notes.size() <= 1000
+        && data.priority is string && data.priority.size() <= 10 && data.priority in ['low', 'medium', 'high']
+        && data.category is string && data.category.size() <= 60
+        && data.completed is bool
+        && data.dueDate is string && data.dueDate.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'preferredLanguage', 'updatedAt']);
+      allow delete: if false;
+
+      match /decisions/{decisionId} {
+        allow get: if isOwner(userId) && isValidId(decisionId);
+        allow list: if isOwner(userId);
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(decisionId)
+          && isValidDecision(incoming(), userId, decisionId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(decisionId)
+          && isValidDecision(incoming(), userId, decisionId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['isFavorite', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['title', 'summary', 'data', 'isFavorite', 'updatedAt'])
+          );
+        allow delete: if isVerifiedOwner(userId) && isValidId(decisionId);
+      }
+
+      match /tasks/{taskId} {
+        allow get: if isOwner(userId) && isValidId(taskId);
+        allow list: if isOwner(userId);
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(taskId)
+          && isValidTask(incoming(), userId, taskId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(taskId)
+          && isValidTask(incoming(), userId, taskId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['title', 'notes', 'priority', 'category', 'completed', 'dueDate', 'updatedAt'])
+          );
+        allow delete: if isVerifiedOwner(userId) && isValidId(taskId);
+      }
+    }
+  }
+}
